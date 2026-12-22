@@ -2,6 +2,25 @@
 
 在 **不改固件、不刷机、不动 USB 其它文件** 的前提下，把开源 KoolShare rogsoft 软件中心（ipq64，旧版 1.9.32 接口）迁到原厂 MiWiFi 的 USB 目录中运行，并嵌入小米管理后台。
 
+## 一键安装 / 卸载（SSH）
+
+SSH 登录路由器后直接执行：
+
+```sh
+curl -fsSL -o /tmp/install_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/install_sc.sh && sh /tmp/install_sc.sh
+```
+
+一键卸载：
+
+```sh
+curl -fsSL -o /tmp/uninstall_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh && sh /tmp/uninstall_sc.sh
+```
+
+脚本地址：
+
+- 安装：https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/install_sc.sh
+- 卸载：https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh
+
 ## 功能概览
 
 - 软件中心运行在独立的 uhttpd（默认 `9992` 端口），使用 USB 上的 `koolshare` 目录。
