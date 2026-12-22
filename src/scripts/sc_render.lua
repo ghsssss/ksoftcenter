@@ -89,7 +89,7 @@ local function render(s)
 
   -- 3. replace /js/jquery.js with local jquery + compat layer
   --    (?v= bumps force browsers to pick up updated compat assets; uhttpd sets no cache headers)
-  local V = "20261222c"
+  local V = "20261222d"
   local compat_js = '<script type="text/javascript" src="/res/sc_compat.js?v=' .. V .. '"></script>'
   local jq_pat = "<script[^>]-src=\"/js/jquery%.js\"[^>]*>%s*</script>"
   local replaced = false

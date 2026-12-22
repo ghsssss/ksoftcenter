@@ -15,7 +15,27 @@
   /* ASUS pages expect these globals from state.js / softcenter.js */
   window.systime_millsec = window.systime_millsec || Date.now();
   window.boottime = window.boottime || 0;
+  window.winWidth = window.winWidth || 0;
+  window.winHeight = window.winHeight || 0;
+  window.winW = window.winW || 0;
+  window.winH = window.winH || 0;
+  window.winPadding = window.winPadding || 0;
 })();
+
+/* ASUS general.js helper used by plugin loading overlays */
+function winW_H() {
+  var w = window.innerWidth || (document.body && document.body.clientWidth) || 0;
+  var h = window.innerHeight || (document.body && document.body.clientHeight) || 0;
+  if (document.documentElement && document.documentElement.clientHeight && document.documentElement.clientWidth) {
+    h = document.documentElement.clientHeight;
+    w = document.documentElement.clientWidth;
+  }
+  window.winWidth = w;
+  window.winHeight = h;
+  window.winW = w;
+  window.winH = h;
+}
+window.winW_H = winW_H;
 
 function show_menu(cb) {
   try { if (!window.tabtitle) { window.tabtitle = [[]]; window.tablink = [[]]; } } catch (e) {}
