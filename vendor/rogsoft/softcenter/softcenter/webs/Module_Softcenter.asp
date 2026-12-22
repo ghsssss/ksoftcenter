@@ -424,7 +424,7 @@ function renderView(apps) {
 		'</dd>',
 		'<dt class="icon-title">#{title}</dt>',
 		'<dd class="icon-desc">',
-		'<a class="text" href="/#{home_url}" #{target}>',
+		'<a class="text" href="/#{home_url}?v=#{build_date}" #{target}>',
 		'#{description}',
 		'</a>',
 		'<div class="opt">',

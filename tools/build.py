@@ -20,6 +20,7 @@ STAGE = os.path.join(BUILD, "stage", "koolshare")
 SC = "/mnt/usb-XXXX/koolshare"
 UP_CENTER = os.path.join(VENDOR, "softcenter", "softcenter")
 UP_FRPC = os.path.join(VENDOR, "frpc", "frpc")
+UP_NETDIAG = os.path.join(VENDOR, "netdiag", "netdiag")
 FRP_VERSION = "0.72.1"
 
 def md5file(p):
@@ -304,7 +305,51 @@ def build_frpc_pkg(binbytes):
     data = bio.getvalue()
     return data, hashlib.md5(data).hexdigest()
 
-def build_repo(STAGE, frp_pkg, frp_md5):
+def build_netdiag_pkg():
+    """Build the netdiag plugin package (pure shell, no binary) deterministically
+    (sorted entries, mtime 0, gzip mtime 0) so the md5 stays stable across rebuilds."""
+    import gzip
+    pkgroot = os.path.join(BUILD, "pkg")
+    os.makedirs(pkgroot, exist_ok=True)
+    d = os.path.join(pkgroot, "netdiag")
+    if os.path.isdir(d): shutil.rmtree(d)
+    copy_tree(UP_NETDIAG, d)
+    write(os.path.join(d, ".valid"), "ipq64\n")
+    write(os.path.join(d, "version"), "1.0\n")
+    entries = []
+    for root, ds, fs in os.walk(d):
+        ds.sort(); fs.sort()
+        rel = os.path.relpath(root, d)
+        base = "netdiag" if rel == "." else ("netdiag/" + rel.replace("\\", "/"))
+        for name in ds:
+            entries.append((base + "/" + name, os.path.join(root, name)))
+        for name in fs:
+            entries.append((base + "/" + name, os.path.join(root, name)))
+    entries.sort(key=lambda e: e[0])
+    bio = io.BytesIO()
+    gz = gzip.GzipFile(filename="", mode="wb", fileobj=bio, compresslevel=6, mtime=0)
+    with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tf:
+        ti = tarfile.TarInfo("netdiag"); ti.type = tarfile.DIRTYPE; ti.mode = 0o755; ti.mtime = 0
+        tf.addfile(ti)
+        for arc, p in entries:
+            tf.add(p, arcname=arc, recursive=False, filter=lambda ti: tar_filter(ti, "netdiag/"))
+    gz.close()
+    data = bio.getvalue()
+    return data, hashlib.md5(data).hexdigest()
+
+def release_netdiag(net_pkg, net_md5):
+    """Write a standalone uploadable netdiag.tar.gz and sync md5 into metadata."""
+    import re
+    root = os.path.join(VENDOR, "netdiag")
+    write(os.path.join(root, "netdiag.tar.gz"), net_pkg, 0o644)
+    cfgp = os.path.join(root, "config.json.js")
+    cfg = read(cfgp)
+    cfg = re.sub(r'("md5"\s*:\s*")[0-9a-fA-F]{32}(")', r'\g<1>' + net_md5 + r'\g<2>', cfg, count=1)
+    cfg = re.sub(r'("build_date"\s*:\s*")[^"]*(")', r'\g<1>' + time.strftime('%Y-%m-%d_%H:%M:%S') + r'\g<2>', cfg, count=1)
+    write(cfgp, cfg)
+    write(os.path.join(root, "version"), "1.0\n" + net_md5 + "\n")
+
+def build_repo(STAGE, frp_pkg, frp_md5, net_pkg=None, net_md5=None):
     """Local offline repository served at /local-repo/ by our uhttpd."""
     repo = os.path.join(STAGE, "www", "local-repo")
     if os.path.isdir(repo): shutil.rmtree(repo)
@@ -320,6 +365,15 @@ def build_repo(STAGE, frp_pkg, frp_md5):
         apps.append(cfg)
         icon_src = os.path.join(UP_FRPC, "res", "icon-frpc.png")
         copy_file(icon_src, os.path.join(repo, "softcenter", "softcenter", "res", "icon-frpc.png"))
+    if net_pkg:
+        cfg = json.loads(read(os.path.join(VENDOR, "netdiag", "config.json.js")))
+        cfg["name"] = "netdiag"
+        cfg["home_url"] = "Module_netdiag.html"
+        cfg["tar_url"] = "http://__SC_LAN_IP__:9992/local-repo/netdiag/netdiag.tar.gz"
+        cfg["md5"] = net_md5
+        apps.append(cfg)
+        icon_src = os.path.join(UP_NETDIAG, "res", "icon-netdiag.png")
+        copy_file(icon_src, os.path.join(repo, "softcenter", "softcenter", "res", "icon-netdiag.png"))
     appjson = {
         "version": center_ver,
         "md5": "",
@@ -330,7 +384,7 @@ def build_repo(STAGE, frp_pkg, frp_md5):
     write(os.path.join(repo, "softcenter", "app.json.js"), json.dumps(appjson, ensure_ascii=False, indent=2) + "\n")
     print("repo apps:", [a["name"] + " " + a.get("version", "?") for a in apps])
 
-def make_tar(STAGE, out, frp_pkg=None, frpc_bytes=None):
+def make_tar(STAGE, out, frp_pkg=None, frpc_bytes=None, net_pkg=None):
     if os.path.exists(out): os.remove(out)
     now = int(time.time())
     with tarfile.open(out, "w:gz", compresslevel=6, format=tarfile.GNU_FORMAT) as tf:
@@ -350,6 +404,13 @@ def make_tar(STAGE, out, frp_pkg=None, frpc_bytes=None):
             ti = tarfile.TarInfo("koolshare/www/local-repo/frpc/frpc.tar.gz")
             ti.size = len(frp_pkg); ti.mode = 0o644; ti.mtime = now
             tf.addfile(ti, io.BytesIO(frp_pkg))
+        if net_pkg:
+            for d in ("koolshare/www/local-repo/netdiag",):
+                ti = tarfile.TarInfo(d); ti.type = tarfile.DIRTYPE; ti.mode = 0o755; ti.mtime = now
+                tf.addfile(ti)
+            ti = tarfile.TarInfo("koolshare/www/local-repo/netdiag/netdiag.tar.gz")
+            ti.size = len(net_pkg); ti.mode = 0o644; ti.mtime = now
+            tf.addfile(ti, io.BytesIO(net_pkg))
     return out
 
 def make_installer():
@@ -377,9 +438,12 @@ def main():
     stage = build_center()
     frpc_bytes = load_frpc()
     frp_pkg, frp_md5 = build_frpc_pkg(frpc_bytes)
-    build_repo(stage, frp_pkg, frp_md5)
+    net_pkg, net_md5 = build_netdiag_pkg()
+    if net_pkg:
+        release_netdiag(net_pkg, net_md5)
+    build_repo(stage, frp_pkg, frp_md5, net_pkg, net_md5)
     out = os.path.join(BUILD, "sc_koolshare.tar.gz")
-    make_tar(stage, out, frp_pkg, frpc_bytes)
+    make_tar(stage, out, frp_pkg, frpc_bytes, net_pkg)
     inst = make_installer()
     n = 0; b = 0
     for r, ds, fs in os.walk(stage):
@@ -390,6 +454,8 @@ def main():
     print("installer:", inst, os.path.getsize(inst), "bytes md5", md5file(inst))
     if frp_pkg:
         print("frpc.tar.gz:", len(frp_pkg), "bytes md5", frp_md5)
+    if net_pkg:
+        print("netdiag.tar.gz:", len(net_pkg), "bytes md5", net_md5)
 
 if __name__ == "__main__":
     main()

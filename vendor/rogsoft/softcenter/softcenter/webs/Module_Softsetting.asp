@@ -175,7 +175,7 @@ function get_log(s) {
 												<th><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(24)">离线安装插件</a></th>
 												<td>
 													<input type="button" id="upload_btn" class="button_gen" onclick="upload_software();" value="上传并安装"/>
-													<input style="color:#FFCC00;*color:#000;width: 200px;" id="file" type="file" name="file"/>
+													<input style="color:#000;width: 200px;" id="file" type="file" name="file"/>
 													<img id="loadingicon" style="margin-left:5px;margin-right:5px;display:none;" src="/images/InternetScan.gif">
 													<span id="file_info" style="display:none;">完成</span>
 												</td>
