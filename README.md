@@ -16,11 +16,6 @@ curl -fsSL -o /tmp/install_sc.sh https://raw.githubusercontent.com/ghsssss/ksoft
 curl -fsSL -o /tmp/uninstall_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh && sh /tmp/uninstall_sc.sh
 ```
 
-脚本地址：
-
-- 安装：https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/install_sc.sh
-- 卸载：https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh
-
 ## 功能概览
 
 - 软件中心运行在独立的 uhttpd（默认 `9992` 端口），使用 USB 上的 `koolshare` 目录。
@@ -57,13 +52,7 @@ python tools/build.py
 - `build/sc_koolshare.tar.gz`：软件中心核心文件（包含本地备用源与 frpc 插件包）
 - `build/install_sc.sh` 与仓库根目录 `install_sc.sh`：同一个单文件一键部署脚本，内嵌 tar.gz
 
-## 部署（一键安装）
-
-SSH 登录路由器后直接执行（脚本地址）：
-
-```sh
-curl -fsSL -o /tmp/install_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/install_sc.sh && sh /tmp/install_sc.sh
-```
+## 安装说明
 
 如果路由器没有 `curl`，也可以用 `wget`：
 
@@ -87,15 +76,9 @@ ssh root@<router-ip> "sh /tmp/install_sc.sh"
 - 脚本内的 USB 路径与 LAN IP 使用占位符，部署时按实际环境自动替换。
 - 可重复执行，不会重复注册开机钩子。
 
-## 卸载（一键卸载）
+## 卸载说明
 
-SSH 登录路由器后直接执行（脚本地址）：
-
-```sh
-curl -fsSL -o /tmp/uninstall_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh && sh /tmp/uninstall_sc.sh
-```
-
-或者用 `wget` / 手动上传：
+如果路由器没有 `curl`，也可以用 `wget` 或手动上传：
 
 ```sh
 wget -O /tmp/uninstall_sc.sh https://raw.githubusercontent.com/ghsssss/ksoftcenter/main/uninstall_sc.sh && sh /tmp/uninstall_sc.sh
