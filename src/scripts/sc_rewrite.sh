@@ -27,7 +27,7 @@ find "$DIR" -type f \( -name "*.sh" -o -name "*.lua" -o -name "*.conf" -o -name 
   sed -i 's#/usr/bin/skipd#/mnt/usb-XXXX/koolshare/bin/skipd#g' "$f" 2>/dev/null
   # BusyBox `ps | grep -q "..."` matches the grep process itself; bracket the first
   # character so in-progress checks only see the real pull process.
-  sed -i 's#ps | grep -q "DockRoot pull homeassistant/home-assistant"#ps | grep -q "[D]ockRoot pull homeassistant/home-assistant"#g' "$f" 2>/dev/null
+  sed -i 's#ps | grep -q "DockRoot pull homeassistant/home-assistant"#ps w | grep -q "[D]ockRoot pull homeassistant"#g' "$f" 2>/dev/null
   if head -n 1 "$f" 2>/dev/null | grep -q '^#!.*/bash'; then
     sed -i '1s#^#!.*#\#!/bin/sh#' "$f" 2>/dev/null
   fi
