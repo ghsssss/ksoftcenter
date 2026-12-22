@@ -81,6 +81,20 @@ local function render(s)
   end
   s = s:gsub("<%%%s*cpu_core_num%s*%(%s*%);?%s*%%>", ncores)
 
+  -- 1b. every KoolShare page expects the ASUS <body id="app" skin="ASUSWRT">
+  --     wrapper; older plugin pages (Aliddns, RebootHelper) omit it, which
+  --     disables the #app[skin=ASUSWRT] and embedded Xiaomi theme rules.
+  s = s:gsub("<body([^>]*)>", function(attrs)
+    local a = attrs
+    if not a:find('id%s*=%s*["\']?app["\']?') then
+      a = ' id="app"' .. a
+    end
+    if not a:find('skin%s*=') then
+      a = a .. ' skin="ASUSWRT"'
+    end
+    return "<body" .. a .. ">"
+  end, 1)
+
   -- 2. drop ASUS-only script tags that do not exist on MiWiFi
   local drop_js = { "state.js", "popup.js", "help.js", "validator.js", "general.js", "form.js" }
   for _, n in ipairs(drop_js) do
@@ -89,7 +103,7 @@ local function render(s)
 
   -- 3. replace /js/jquery.js with local jquery + compat layer
   --    (?v= bumps force browsers to pick up updated compat assets; uhttpd sets no cache headers)
-  local V = "20261222d"
+  local V = "20261222e"
   local compat_js = '<script type="text/javascript" src="/res/sc_compat.js?v=' .. V .. '"></script>'
   local jq_pat = "<script[^>]-src=\"/js/jquery%.js\"[^>]*>%s*</script>"
   local replaced = false

@@ -20,6 +20,17 @@ table.content {
 table.content > tbody > tr > td[width="17"],
 table.content > tbody > tr > td[width="202"] { display: none !important; }
 table#FormTitle { margin: 12px auto 24px auto; }
+/* Legacy plugin pages (Aliddns) put display:block on the 98% wrapper table,
+ * which collapses the inner cell to the 760px form instead of filling the
+ * content area and centering it. Restore normal table layout. */
+table.content table[width="98%"][style*="display: block"] { display: table !important; }
+/* Aliddns places its 更新日志 .ks_btn inside an absolutely positioned
+ * shrink-to-fit div; the plugin's inline width:14% collapses the link into a
+ * vertical strip. Let it size to its label. */
+table#FormTitle div[style*="position: absolute"] > .ks_btn {
+  width: auto !important;
+  white-space: nowrap;
+}
 /* KoolShare pages place bare <li> notes directly inside table cells without a
  * <ul>; the default outside marker hangs past the panel's left edge. Indent
  * those items so markers/text line up inside the panel. Normal <ul> lists keep
@@ -176,6 +187,7 @@ html.sc-embedded .button_gen {
   text-shadow: none !important;
   box-shadow: none !important;
   text-decoration: none !important;
+  white-space: nowrap !important;
   cursor: pointer !important;
   vertical-align: middle;
   box-sizing: border-box;
