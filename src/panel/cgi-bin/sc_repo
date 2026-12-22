@@ -39,7 +39,7 @@ end
 
 local pi = os.getenv("PATH_INFO") or ""
 pi = pi:gsub("^/+", "")
-if not pi:match("^softcenter/[%w_%-%.]+%.json%.js$") then
+if not pi:match("^[%w_%-]+/[%w_%-%.]+%.json%.js$") or pi:find("%.%.") then
   fail(1, "404 Not Found", '{"error":"not found"}')
   return
 end

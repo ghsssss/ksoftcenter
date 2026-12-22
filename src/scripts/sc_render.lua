@@ -89,7 +89,7 @@ local function render(s)
 
   -- 3. replace /js/jquery.js with local jquery + compat layer
   --    (?v= bumps force browsers to pick up updated compat assets; uhttpd sets no cache headers)
-  local V = "20261222b"
+  local V = "20261222c"
   local compat_js = '<script type="text/javascript" src="/res/sc_compat.js?v=' .. V .. '"></script>'
   local jq_pat = "<script[^>]-src=\"/js/jquery%.js\"[^>]*>%s*</script>"
   local replaced = false
@@ -172,8 +172,15 @@ local function render(s)
   s = s:gsub("dataType%s*:%s*\"jsonp\"", "dataType: \"json\"")
   s = s:gsub("dataType%s*:%s*'jsonp'", "dataType: 'json'")
   -- Some older plugin pages still point at retired plugin hosts; map them to
-  -- the official ipq64 repository endpoint.
-  s = s:gsub("https?://rogsoft%.homeassistant%.com/", "https://ipq64soft.ddnsto.com/")
+  -- our same-origin catalog proxy (which fetches the official ipq64 endpoint
+  -- from the router, so the browser never hits cross-origin/CORS failures).
+  s = s:gsub("https?://rogsoft%.homeassistant%.com/", "/cgi-bin/sc_repo/")
+  -- Xiaomi firmware mounts USB disks under /mnt/, not ASUS /tmp/mnt/.
+  s = s:gsub("'/tmp/mnt/' %+", "'/mnt/' +")
+  -- Some plugins return backslash-escaped JSON in response.result; accept both.
+  s = s:gsub("var result = JSON%.parse%(response%.result%)[^\r\n]*", function()
+    return 'var result = response.result; try { result = JSON.parse(result); } catch (e) { try { result = JSON.parse(String(result).replace(/\\\\"/g, \'"\')); } catch (e2) { result = null; } }'
+  end)
 
   -- 7. replace remote repo switch buttons with a static offline-source label
   local repo_btns = '<input type="button" value="使用官方直连" onclick="changeRepo(\'direct\')" /> <input type="button" value="使用 CDN" onclick="changeRepo(\'cdn\')" />'

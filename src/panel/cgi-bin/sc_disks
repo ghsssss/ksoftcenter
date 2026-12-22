@@ -1,0 +1,36 @@
+#!/usr/bin/lua
+-- sc_disks - USB/disk list in the shape KoolShare's diskList.js AMD module returns,
+-- using stock MiWiFi mount points (/mnt/usb-xxxx).  Sizes are 1K blocks because the
+-- HA plugin page divides them by 1000000 and labels the result GB.
+local function shquote(s)
+  return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local parts = {}
+local seen = {}
+local f = io.open("/proc/mounts", "r")
+if f then
+  for line in f:lines() do
+    local dev, mp, fstype = line:match("^(%S+)%s+(%S+)%s+(%S+)")
+    if mp and mp:match("^/mnt/.+") and not seen[mp] then
+      seen[mp] = true
+      local total, used = 0, 0
+      local p = io.popen("df -k " .. shquote(mp) .. " 2>/dev/null | awk 'NR==2{print $2\" \"$3}'", "r")
+      if p then
+        local l = p:read("*l") or ""
+        p:close()
+        local t, u = l:match("^(%d+)%s+(%d+)")
+        total = tonumber(t) or 0
+        used = tonumber(u) or 0
+      end
+      local name = mp:match("^/mnt/(.+)$") or mp
+      local esc = name:gsub("\\", "\\\\"):gsub('"', '\\"')
+      parts[#parts + 1] = string.format('{"partName":"%s","format":"%s","size":%d,"used":%d}',
+        esc, fstype or "", total, used)
+    end
+  end
+  f:close()
+end
+
+io.write("Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+io.write('[{"partition":[' .. table.concat(parts, ",") .. ']}]')

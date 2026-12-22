@@ -69,3 +69,42 @@ window.showToast = showToast;
 if (typeof window.E !== 'function') {
   window.E = function (e) { return (typeof e === 'string') ? document.getElementById(e) : e; };
 }
+
+/* Minimal AMD require() shim for legacy KoolShare plugin pages.  Stock MiWiFi
+ * has no /require/modules/*.js; the only module used by plugins is diskList.js,
+ * which we serve from /cgi-bin/sc_disks in Xiaomi's native /mnt/ layout. */
+(function () {
+  if (typeof window.require === 'function') return;
+  var cache = {};
+  window.require = function (deps, cb) {
+    if (typeof deps === 'string') deps = [deps];
+    if (!deps || !deps.length) { if (typeof cb === 'function') cb(); return; }
+    var out = [], pending = deps.length;
+    function done(i, val) {
+      out[i] = val;
+      if (--pending === 0 && typeof cb === 'function') cb.apply(null, out);
+    }
+    for (var i = 0; i < deps.length; i++) {
+      (function (idx, dep) {
+        if (Object.prototype.hasOwnProperty.call(cache, dep)) { done(idx, cache[dep]); return; }
+        if (/\/require\/modules\/diskList\.js$/.test(dep)) {
+          var list = [];
+          try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', '/cgi-bin/sc_disks', false);
+            xhr.send(null);
+            if (xhr.status === 200) list = JSON.parse(xhr.responseText);
+          } catch (e) {}
+          cache[dep] = { list: function () { return list; } };
+          done(idx, cache[dep]);
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = dep;
+        s.onload = function () { done(idx, cache[dep]); };
+        s.onerror = function () { done(idx, undefined); };
+        document.head.appendChild(s);
+      })(i, deps[i]);
+    }
+  };
+})();
