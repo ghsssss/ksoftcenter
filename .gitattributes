@@ -19,3 +19,4 @@ vendor/rogsoft/softcenter/softcenter/bin/* text eol=lf
 *.jpg binary
 *.tar.gz binary
 *.bin binary
+src/bin/jq binary
