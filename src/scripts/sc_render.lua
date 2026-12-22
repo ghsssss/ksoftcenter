@@ -103,7 +103,7 @@ local function render(s)
 
   -- 3. replace /js/jquery.js with local jquery + compat layer
   --    (?v= bumps force browsers to pick up updated compat assets; uhttpd sets no cache headers)
-  local V = "20261222e"
+  local V = "20261222g"
   local compat_js = '<script type="text/javascript" src="/res/sc_compat.js?v=' .. V .. '"></script>'
   local jq_pat = "<script[^>]-src=\"/js/jquery%.js\"[^>]*>%s*</script>"
   local replaced = false
@@ -141,7 +141,7 @@ local function render(s)
     -- mark pages shown inside the MiWiFi admin iframe so sc_asus_fix.css can
     -- apply the white Xiaomi theme, and report the content height to the parent
     -- page so its white rounded card (#bd) can size the iframe automatically
-    local embed_js = '<script>(function(){var d=document.documentElement;function mark(){d.className=(d.className?d.className+" ":"")+"sc-embedded";}try{if(window.self!==window.top)mark();}catch(e){mark();}if((" "+d.className+" ").indexOf(" sc-embedded ")===-1)return;function r(){try{var b=document.body;if(!b)return;var h=0,y=window.pageYOffset||0;for(var i=0;i<b.children.length;i++){var el=b.children[i],cs=window.getComputedStyle(el);if(cs.display==="none"||cs.position==="fixed")continue;var rect=el.getBoundingClientRect();if(rect.width===0&&rect.height===0)continue;var bottom=rect.bottom+y+(parseFloat(cs.marginBottom)||0);if(bottom>h)h=bottom;}if(h<1)return;window.parent.postMessage({type:"sc-height",height:Math.ceil(h)},"*");}catch(e){}}window.addEventListener("load",function(){r();setTimeout(r,80);setTimeout(r,350);});window.addEventListener("resize",r);document.addEventListener("DOMContentLoaded",r);setInterval(r,500);document.addEventListener("click",function(ev){var a=ev.target;while(a&&a!==document){if(a.tagName==="A"){var h=a.getAttribute("href")||"";if(/^(?:\\/|\\.\\/)?Module_[A-Za-z0-9_]+\\.html(?:[?#]|$)/.test(h)&&!/[?&]v=/.test(h)){a.setAttribute("href",h+(h.indexOf("?")>=0?"&":"?")+"v=' .. V .. '");}break;}a=a.parentNode;}},true);})();</script>'
+    local embed_js = '<script>(function(){var d=document.documentElement,spDone=false;function mark(){d.className=(d.className?d.className+" ":"")+"sc-embedded";}try{if(window.self!==window.top)mark();}catch(e){mark();}if((" "+d.className+" ").indexOf(" sc-embedded ")===-1)return;function sp(){if(spDone||!document.body)return;spDone=true;try{var els=document.querySelectorAll("#FormTitle > tbody > tr > td > div:first-child");for(var i=0;i<els.length;i++){var el=els[i];if(!el.children.length&&!el.textContent.replace(/[\\s\\u00a0]/g,"")){el.className=(el.className?el.className+" ":"")+"sc-spacer";}}}catch(e){}}function r(){sp();try{var b=document.body;if(!b)return;var h=0,y=window.pageYOffset||0;for(var i=0;i<b.children.length;i++){var el=b.children[i],cs=window.getComputedStyle(el);if(cs.display==="none"||cs.position==="fixed")continue;var rect=el.getBoundingClientRect();if(rect.width===0&&rect.height===0)continue;var bottom=rect.bottom+y+(parseFloat(cs.marginBottom)||0);if(bottom>h)h=bottom;}if(h<1)return;window.parent.postMessage({type:"sc-height",height:Math.ceil(h)},"*");}catch(e){}}window.addEventListener("load",function(){r();setTimeout(r,80);setTimeout(r,350);});window.addEventListener("resize",r);document.addEventListener("DOMContentLoaded",r);setInterval(r,500);document.addEventListener("click",function(ev){var a=ev.target;while(a&&a!==document){if(a.tagName==="A"){var h=a.getAttribute("href")||"";if(/^(?:\\/|\\.\\/)?Module_[A-Za-z0-9_]+\\.html(?:[?#]|$)/.test(h)&&!/[?&]v=/.test(h)){a.setAttribute("href",h+(h.indexOf("?")>=0?"&":"?")+"v=' .. V .. '");}break;}a=a.parentNode;}},true);})();</script>'
     s = s:gsub("<head[^>]*>", function(h)
       return h .. '\n' .. embed_js
     end, 1)
@@ -205,6 +205,10 @@ local function render(s)
   -- ASUS pages probe parent.isIE8; inside the MiWiFi iframe the parent is a
   -- different origin and the read throws SecurityError in the console.
   s = s:gsub("parent%.isIE8", "false")
+  -- Same for parent.webWrapper (Tailscale): reading a property of the
+  -- cross-origin MiWiFi parent throws and aborts its light-theme detection.
+  s = s:gsub("window%.parent%.webWrapper", "false")
+  s = s:gsub("parent%.webWrapper", "false")
   s = s:gsub("<link[^>]-href=\"images/favicon%.png\"[^>]*>%s*", "")
 
   -- 9. catalog is fetched through the router-side same-origin proxy (sc_repo):

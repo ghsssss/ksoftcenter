@@ -83,7 +83,7 @@ html.sc-embedded #main_td {
   border: 0 !important;
   padding: 0 !important;
 }
-html.sc-embedded #FormTitle > tbody > tr > td > div:first-child { display: none !important; }
+html.sc-embedded #FormTitle > tbody > tr > td > div.sc-spacer { display: none !important; }
 html.sc-embedded #FormTitle > tbody > tr > td > div[align="right"] { padding-right: 0 !important; }
 
 /* headings + dividers */
