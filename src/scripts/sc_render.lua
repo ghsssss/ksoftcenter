@@ -89,7 +89,7 @@ local function render(s)
 
   -- 3. replace /js/jquery.js with local jquery + compat layer
   --    (?v= bumps force browsers to pick up updated compat assets; uhttpd sets no cache headers)
-  local V = "20261222a"
+  local V = "20261222b"
   local compat_js = '<script type="text/javascript" src="/res/sc_compat.js?v=' .. V .. '"></script>'
   local jq_pat = "<script[^>]-src=\"/js/jquery%.js\"[^>]*>%s*</script>"
   local replaced = false
@@ -171,6 +171,9 @@ local function render(s)
   -- 6. local repo is plain JSON served same-origin, no JSONP wrapper
   s = s:gsub("dataType%s*:%s*\"jsonp\"", "dataType: \"json\"")
   s = s:gsub("dataType%s*:%s*'jsonp'", "dataType: 'json'")
+  -- Some older plugin pages still point at retired plugin hosts; map them to
+  -- the official ipq64 repository endpoint.
+  s = s:gsub("https?://rogsoft%.homeassistant%.com/", "https://ipq64soft.ddnsto.com/")
 
   -- 7. replace remote repo switch buttons with a static offline-source label
   local repo_btns = '<input type="button" value="使用官方直连" onclick="changeRepo(\'direct\')" /> <input type="button" value="使用 CDN" onclick="changeRepo(\'cdn\')" />'
