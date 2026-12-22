@@ -10,7 +10,7 @@ S=/mnt/usb-XXXX/koolshare
 DIR="$1"
 [ -d "$DIR" ] || exit 0
 find "$DIR" -type f \( -name "*.sh" -o -name "*.lua" -o -name "*.conf" -o -name "*.postconf" \) 2>/dev/null | while IFS= read -r f; do
-  grep -qE '/koolshare|/jffs|source |^#!.*/bash|/usr/bin/skipd' "$f" 2>/dev/null || continue
+  grep -qE '/koolshare|/jffs|source |^#!.*/bash|/usr/bin/skipd|ps *\| *grep' "$f" 2>/dev/null || continue
   # shell scripts sometimes execute base.sh instead of sourcing it
   sed -i 's#^\([ 	]*\)/koolshare/scripts/base\.sh#\1. /mnt/usb-XXXX/koolshare/scripts/base.sh#' "$f" 2>/dev/null
   sed -i 's#^\([ 	]*\)source #\1. #' "$f" 2>/dev/null
@@ -25,6 +25,9 @@ find "$DIR" -type f \( -name "*.sh" -o -name "*.lua" -o -name "*.conf" -o -name 
   sed -i 's#^/jffs/#/mnt/usb-XXXX/koolshare/jffs/#' "$f" 2>/dev/null
   sed -i 's#\([^A-Za-z0-9_.:/-]\)/jffs/#\1/mnt/usb-XXXX/koolshare/jffs/#g' "$f" 2>/dev/null
   sed -i 's#/usr/bin/skipd#/mnt/usb-XXXX/koolshare/bin/skipd#g' "$f" 2>/dev/null
+  # BusyBox `ps | grep -q "..."` matches the grep process itself; bracket the first
+  # character so in-progress checks only see the real pull process.
+  sed -i 's#ps | grep -q "DockRoot pull homeassistant/home-assistant"#ps | grep -q "[D]ockRoot pull homeassistant/home-assistant"#g' "$f" 2>/dev/null
   if head -n 1 "$f" 2>/dev/null | grep -q '^#!.*/bash'; then
     sed -i '1s#^#!.*#\#!/bin/sh#' "$f" 2>/dev/null
   fi
