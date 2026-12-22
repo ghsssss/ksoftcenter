@@ -1,0 +1,21 @@
+.gitattributes text eol=lf
+.gitignore text eol=lf
+* text=auto
+*.sh text eol=lf
+*.lua text eol=lf
+*.asp text eol=lf
+*.htm text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+src/bin/* text eol=lf
+src/panel/cgi-bin/* text eol=lf
+vendor/rogsoft/softcenter/softcenter/bin/* text eol=lf
+*.png binary
+*.gif binary
+*.ico binary
+*.jpg binary
+*.tar.gz binary
+*.bin binary

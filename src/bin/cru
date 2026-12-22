@@ -1,0 +1,47 @@
+#!/bin/sh
+# sc cru shim - cron entries tagged " # sc:<name>" in /etc/crontabs/root,
+# mirrored to $S/conf/crontab_sc and restored at boot by $S/sc_boot.sh.
+# Managed SC entries use the " # sc:<name>" tag and are never touched here.
+S=/mnt/usb-XXXX/koolshare
+CT=/etc/crontabs/root
+MIRROR="$S/conf/crontab_sc"
+CHANGED=0
+case "$1" in
+  a|add)
+    name=$2
+    [ -n "$name" ] || exit 1
+    shift 2
+    spec="$*"
+    [ -n "$spec" ] || exit 1
+    mkdir -p /etc/crontabs "$S/conf"
+    [ -f "$CT" ] || : > "$CT"
+    grep -v " # sc:${name}\$" "$CT" > "$CT.sctmp" 2>/dev/null || true
+    printf '%s # sc:%s\n' "$spec" "$name" >> "$CT.sctmp"
+    mv -f "$CT.sctmp" "$CT"
+    chmod 600 "$CT" 2>/dev/null
+    CHANGED=1
+    ;;
+  d|del)
+    name=$2
+    [ -n "$name" ] || exit 1
+    if [ -f "$CT" ]; then
+      grep -v " # sc:${name}\$" "$CT" > "$CT.sctmp" 2>/dev/null || true
+      mv -f "$CT.sctmp" "$CT"
+      chmod 600 "$CT" 2>/dev/null
+    fi
+    CHANGED=1
+    ;;
+  l|list)
+    [ -f "$CT" ] && cat "$CT"
+    exit 0
+    ;;
+  *)
+    exit 1
+    ;;
+esac
+if [ "$CHANGED" = 1 ]; then
+  mkdir -p "$S/conf" 2>/dev/null
+  grep ' # sc:' "$CT" > "$MIRROR" 2>/dev/null || true
+  /etc/init.d/cron restart >/dev/null 2>&1
+fi
+exit 0

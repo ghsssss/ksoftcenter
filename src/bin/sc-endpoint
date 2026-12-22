@@ -1,0 +1,45 @@
+#!/bin/sh
+# sc-endpoint shim - KoolShare repository endpoint for stock MiWiFi.
+# Default: official ipq64soft repository (matches .valid=ipq64):
+#   cdn    -> https://asusgo.koolcenter.com/ipq64soft   (default, official CDN)
+#   direct -> https://ipq64soft.ddnsto.com
+#   local  -> http://__SC_LAN_IP__:9992/local-repo       (built-in offline mirror)
+# Switch with: echo direct|cdn|local > $S/conf/repo_mode  (then run sc_boot.sh)
+S=/mnt/usb-XXXX/koolshare
+REPO=ipq64soft
+DBUS="$S/bin/dbus"
+LOCAL="http://__SC_LAN_IP__:9992/local-repo"
+DIRECT="https://$REPO.ddnsto.com"
+CDN="https://asusgo.koolcenter.com/$REPO"
+MODEF="$S/conf/repo_mode"
+case "$1" in
+  direct|cdn|local)
+    printf '%s\n' "$1" > "$MODEF" 2>/dev/null
+    ;;
+esac
+mode=cdn
+[ -f "$MODEF" ] && mode=$(tr -d ' \t\r\n' < "$MODEF" 2>/dev/null)
+case "$mode" in
+  direct) URL="$DIRECT"; mode=direct ;;
+  local)  URL="$LOCAL";  mode=local ;;
+  *)      URL="$CDN";    mode=cdn ;;
+esac
+case "$1" in
+  platform)
+    printf '%s\n' "$REPO"
+    exit 0
+    ;;
+  get)
+    printf '%s\n' "$URL"
+    exit 0
+    ;;
+  init|direct|cdn|local|boot|old-page|reset)
+    "$DBUS" set "softcenter_home_url=$URL" >/dev/null 2>&1
+    "$DBUS" set "softcenter_repo=$REPO" >/dev/null 2>&1
+    "$DBUS" set "softcenter_repo_mode=$mode" >/dev/null 2>&1
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac

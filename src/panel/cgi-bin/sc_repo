@@ -1,0 +1,114 @@
+#!/usr/bin/lua
+-- sc_repo - same-origin catalog proxy for the official KoolShare repository.
+-- The center page requests /cgi-bin/sc_repo/softcenter/app.json.js (rewritten by
+-- sc_render.lua) so the router, not the browser, talks to the official repo, the
+-- response is cached briefly (works even if the browser has no direct route) and
+-- plugin page names are rewritten from Module_x.asp to our rendered Module_x.html.
+local S = "/mnt/usb-XXXX/koolshare"
+local CACHE = "/tmp/sc/repo"
+local TTL = 600
+
+local function shquote(s)
+  return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local function readfile(p)
+  local f = io.open(p, "rb")
+  if not f then return nil end
+  local d = f:read("*a")
+  f:close()
+  return d
+end
+
+local function writefile(p, d)
+  local f = io.open(p, "wb")
+  if not f then return false end
+  f:write(d)
+  f:close()
+  return true
+end
+
+local function trim(s)
+  return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function fail(code, status, body)
+  io.write("Status: " .. status .. "\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+  io.write(body or '{"version":"0","apps":[]}')
+end
+
+local pi = os.getenv("PATH_INFO") or ""
+pi = pi:gsub("^/+", "")
+if not pi:match("^softcenter/[%w_%-%.]+%.json%.js$") then
+  fail(1, "404 Not Found", '{"error":"not found"}')
+  return
+end
+
+os.execute("mkdir -p " .. CACHE)
+local key = pi:gsub("[^%w%.]", "_")
+local cf = CACHE .. "/" .. key
+local tf = cf .. ".ts"
+local now = os.time()
+local ts = tonumber(readfile(tf) or "") or 0
+local body = nil
+if now - ts <= TTL then body = readfile(cf) end
+
+if not body then
+  local base = ""
+  local p = io.popen(S .. "/bin/sc-endpoint get 2>/dev/null", "r")
+  if p then base = trim(p:read("*l") or ""); p:close() end
+  local urls = {}
+  if base ~= "" then urls[#urls + 1] = base .. "/" .. pi end
+  -- fallbacks between official CDN and direct root (or the local mirror)
+  local repo = "ipq64soft"
+  local direct = "https://" .. repo .. ".ddnsto.com/" .. pi
+  local cdn = "https://asusgo.koolcenter.com/" .. repo .. "/" .. pi
+  local localu = "http://__SC_LAN_IP__:9992/local-repo/" .. pi
+  for _, u in ipairs({ direct, cdn, localu }) do
+    local dup = false
+    for _, e in ipairs(urls) do if e == u then dup = true end end
+    if not dup then urls[#urls + 1] = u end
+  end
+  local tmp = cf .. ".tmp." .. tostring(now)
+  for _, u in ipairs(urls) do
+    os.remove(tmp)
+    local rc = os.execute("curl -fsSL --connect-timeout 3 -m 8 -o " .. shquote(tmp) .. " " .. shquote(u) .. " >/dev/null 2>&1")
+    local d = nil
+    if rc == 0 or rc == true then d = readfile(tmp) end
+    if d and #d > 8 then
+      body = d
+      writefile(cf, d)
+      writefile(tf, tostring(now))
+      break
+    end
+  end
+  os.remove(tmp)
+  if not body then body = readfile(cf) end
+end
+
+if not body then
+  fail(1, "502 Bad Gateway")
+  return
+end
+
+-- official catalog points at Module_x.asp; our pages are pre-rendered Module_x.html
+body = body:gsub("(Module_[%w_]+)%.asp", "%1.html")
+-- USB2JFFS expands the ASUS /jffs partition; stock MiWiFi has no /jffs and SC
+-- already lives on the USB disk, so hide it from the installable catalog.
+local okc, cjson = pcall(require, "cjson")
+if okc and cjson then
+  local okd, obj = pcall(cjson.decode, body)
+  if okd and type(obj) == "table" and type(obj.apps) == "table" then
+    local apps = {}
+    for _, app in ipairs(obj.apps) do
+      if not (type(app) == "table" and app.name == "usb2jffs") then
+        apps[#apps + 1] = app
+      end
+    end
+    obj.apps = apps
+    local oke, enc = pcall(cjson.encode, obj)
+    if oke and enc then body = enc end
+  end
+end
+io.write("Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+io.write(body)

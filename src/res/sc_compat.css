@@ -1,0 +1,63 @@
+/* sc_compat.css - compatibility glue for KoolShare pages on stock MiWiFi.
+ * Visual theme comes from the genuine ASUSWRT stylesheets copied into res/asus/
+ * (index_style.css, form_style.css, css/element.css). This file only supplies
+ * what stock firmware lacks: top navigation bar, overlay defaults, toast and
+ * KoolShare-specific helpers. Loaded BEFORE the genuine ASUS CSS. */
+#TopBanner { min-height: 44px; }
+.sc-nav {
+  display: flex; align-items: center; gap: 6px;
+  height: 44px; padding: 0 18px;
+  background: #162024; border-bottom: 1px solid #0c1316;
+  box-shadow: 0 2px 8px rgba(0,0,0,.45);
+  box-sizing: border-box;
+}
+.sc-nav-brand { font-weight: 600; color: #8fd0f2; margin-right: 18px; letter-spacing: .5px; }
+.sc-nav a {
+  color: #cfe3ee; padding: 6px 12px; border-radius: 4px; font-size: 13px;
+}
+.sc-nav a:hover { background: #2a3b42; color: #fff; }
+#app { background: transparent; }
+/* hide the empty ASUS left-menu columns that our compat layer does not populate */
+table.content td:has(> #mainMenu:empty) { display: none; }
+td[width="17"] { display: none; }
+#mainMenu, #subMenu { display: none; }
+.ks_btn {
+  display: inline-block; padding: 4px 12px; border-radius: 4px;
+  background: #1f6f8b; color: #fff !important; cursor: pointer; font-size: 13px;
+}
+.ks_btn:hover { background: #2a86a6; }
+.KoolshareBottom { text-align: center; padding: 14px 0 6px 0; color: #7f99a6; font-size: 12px; }
+#Loading { display: none; }
+.popup_bg {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); display: none;
+}
+/* ASUS loading/log overlays (e.g. #LoadingBar with the black log textarea on ROG page)
+ * are hidden until firmware JS explicitly shows them. */
+.popup_bar_bg, #LoadingBar { display: none; }
+#footer { height: 10px; }
+.sc-toast {
+  display: none; position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%);
+  background: #123c4c; color: #e6f6ff; border: 1px solid #2a86a6; border-radius: 6px;
+  padding: 8px 18px; z-index: 9999; box-shadow: 0 4px 14px rgba(0,0,0,.5);
+}
+/* software-center icon grid additions (page carries its own icon CSS too) */
+#IconContainer { padding: 12px 8px; min-height: 150px; }
+.icon { width: 120px; height: 150px; }
+.icon .icon-title { color: #e6f0f5; font-size: 14px; }
+.icon .icon-desc { color: #d7e2e8; }
+.icon .opt a {
+  display: inline-block; margin: 3px 2px; padding: 2px 8px; border-radius: 3px;
+  background: #1f6f8b; color: #fff !important; font-size: 12px; cursor: pointer;
+}
+.icon .opt a:hover { background: #2a86a6; }
+.ks_btn, .uninstall-btn, .install-btn, .update-btn { user-select: none; }
+.show-install-btn, .show-uninstall-btn { margin-right: 6px; }
+.show-install-btn.active, .show-uninstall-btn.active { background: #2a86a6; border-color: #58b7d6; }
+.install-view .install-status-0 { display: none !important; }
+#IconContainer:not(.install-view) .install-status-1,
+#IconContainer:not(.install-view) .install-status-2 { display: none !important; }
+.install-status-0 .uninstall-btn, .install-status-0 .update-btn { display: none !important; }
+.install-status-1 .install-btn, .install-status-1 .update-btn { display: none !important; }
+.install-status-2 .install-btn, .install-status-2 .uninstall-btn { display: none !important; }
+.install-status-2 .update-btn { display: inline-block !important; }
+.content_status textarea { width: 96%; background: #0d1417; color: #cfe3ee; border: 1px solid #2d444d; }

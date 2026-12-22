@@ -1,0 +1,62 @@
+#!/usr/bin/lua
+-- sc_upload - /_upload compatibility endpoint: stores uploaded temp files in /tmp/upload.
+local cjson = require("cjson")
+local upload_dir = "/tmp/upload"
+
+local function fail(msg)
+  io.write("Status: 400 Bad Request\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n")
+  io.write(cjson.encode({ ok = false, error = msg }))
+end
+
+local ct = os.getenv("CONTENT_TYPE") or ""
+local len = tonumber(os.getenv("CONTENT_LENGTH") or "") or 0
+local boundary = ct:match('boundary="?([^";]+)"?')
+if not boundary or len <= 0 or len > 300 * 1024 * 1024 then
+  fail("invalid multipart request")
+  return
+end
+
+local chunks, got = {}, 0
+while got < len do
+  local part = io.read(math.min(65536, len - got))
+  if not part or #part == 0 then break end
+  chunks[#chunks + 1] = part
+  got = got + #part
+end
+local body = table.concat(chunks)
+os.execute("mkdir -p " .. upload_dir)
+
+local delim = "--" .. boundary
+local pos = 1
+local saved = {}
+while true do
+  local s = string.find(body, delim, pos, true)
+  if not s then break end
+  local e = string.find(body, delim, s + #delim, true)
+  if not e then break end
+  local part = string.sub(body, s + #delim, e - 1)
+  part = part:gsub("^\r\n", "")
+  part = part:gsub("\r\n$", "")
+  local hdr_end = string.find(part, "\r\n\r\n", 1, true)
+  if hdr_end then
+    local headers = string.sub(part, 1, hdr_end - 1)
+    local content = string.sub(part, hdr_end + 4)
+    local fn = headers:match('filename="([^"]+)"')
+    if fn then
+      local base = fn:gsub("\\", "/"):match("([^/]+)$") or ""
+      if #base >= 1 and #base <= 160 and base:match("^[%w%._%-]+$") and not base:match("^%.") then
+        local path = upload_dir .. "/" .. base
+        local f = io.open(path, "wb")
+        if f then
+          f:write(content)
+          f:close()
+          saved[#saved + 1] = base
+        end
+      end
+    end
+  end
+  pos = e
+end
+
+io.write("Content-Type: application/json\r\nConnection: close\r\n\r\n")
+io.write(cjson.encode({ ok = #saved > 0, files = saved }))

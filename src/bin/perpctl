@@ -1,0 +1,37 @@
+#!/bin/sh
+# perpctl stub - minimal replacement for KoolShare's perp process supervisor.
+#   perpctl A <name>   register (no-op)
+#   perpctl u <name>   run $S/perp/<name>/rc.main start in the background
+#   perpctl d <name>   stop the recorded pid (plugins also killall the daemon)
+S=/mnt/usb-XXXX/koolshare
+name="$2"
+[ -n "$name" ] || exit 1
+d="$S/perp/$name"
+mkdir -p /tmp/var 2>/dev/null
+case "$1" in
+  A) exit 0 ;;
+  u)
+    [ -f "$d/rc.main" ] || exit 1
+    # rc.main runs "exec $CMD" with a trailing '&' inside CMD, which busybox ash
+    # would pass to the daemon as a literal argument. Instead extract CMD and
+    # eval it (proper background + redirections), then wait and restart if it dies.
+    r="/tmp/var/perp-$name.run"
+    {
+      echo '#!/bin/sh'
+      echo "CMD=\$(sed -n 's/^[[:space:]]*CMD=\"\\(.*\\)\"[[:space:]]*\$/\1/p' '$d/rc.main' | head -n 1)"
+      echo '[ -n "$CMD" ] || exit 1'
+      echo 'while :; do eval "$CMD"; wait; sleep 2; done'
+    } > "$r"
+    chmod 755 "$r" 2>/dev/null
+    start-stop-daemon -S -q -b -m -p "/tmp/var/perp-$name.pid" -x /bin/sh -- "$r" >/dev/null 2>&1
+    exit 0
+    ;;
+  d)
+    p=$(cat "/tmp/var/perp-$name.pid" 2>/dev/null)
+    [ -n "$p" ] && kill "$p" >/dev/null 2>&1
+    rm -f "/tmp/var/perp-$name.pid"
+    pidof "$name" >/dev/null 2>&1 && killall "$name" >/dev/null 2>&1
+    exit 0
+    ;;
+esac
+exit 0

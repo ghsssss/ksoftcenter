@@ -1,0 +1,46 @@
+#!/usr/bin/lua
+-- sc_cpu_ram - replacement for ASUS /cpu_ram_status.asp (used by ROG toolbox page).
+-- Emits JS globals memInfo/cpuInfo read from /proc/meminfo and /proc/stat.
+local function readfile(p)
+  local f = io.open(p, "rb")
+  if not f then return "" end
+  local d = f:read("*a") or ""
+  f:close()
+  return d
+end
+
+local mem = readfile("/proc/meminfo")
+local total = tonumber(mem:match("MemTotal:%s*(%d+)")) or 0
+local free = tonumber(mem:match("MemFree:%s*(%d+)")) or 0
+local buffers = tonumber(mem:match("Buffers:%s*(%d+)")) or 0
+local cached = tonumber(mem:match("\nCached:%s*(%d+)")) or 0
+-- Match the MiWiFi stock status API: used = MemTotal - MemFree - Buffers - Cached.
+-- (MemAvailable gave 34% on BE10000 while the Xiaomi admin page showed 29%.)
+local used = total - free - buffers - cached
+if used < 0 then used = 0 end
+local avail = total - used
+
+local cpus = {}
+for line in readfile("/proc/stat"):gmatch("[^\r\n]+") do
+  local name = line:match("^(cpu%d+)%s")
+  if name then
+    local sum, idle = 0, 0
+    -- parse the counters after the "cpuN" label
+    local rest = line:match("^cpu%d+%s+(.*)$") or ""
+    local fields = {}
+    for v in rest:gmatch("(%d+)") do fields[#fields + 1] = tonumber(v) end
+    for i, v in ipairs(fields) do
+      if i <= 8 then sum = sum + v end
+      if i == 4 or i == 5 then idle = idle + v end
+    end
+    cpus[#cpus + 1] = string.format('"%s": {"total": %d, "usage": %d}', name, sum, sum - idle)
+  end
+end
+
+local uptime = tonumber(readfile("/proc/uptime"):match("^(%d+)")) or 0
+local now_ms = os.time() * 1000
+
+io.write("Content-Type: text/javascript; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+io.write(string.format("var memInfo = {total: %d, free: %d, used: %d};\n", total, avail, used))
+io.write("var cpuInfo = {" .. table.concat(cpus, ", ") .. "};\n")
+io.write(string.format("var boottime = %d; var systime_millsec = %s;\n", uptime, string.format("%.0f", now_ms)))

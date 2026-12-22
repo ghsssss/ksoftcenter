@@ -1,0 +1,61 @@
+#!/bin/sh
+# sc nvram shim - synthetic NVRAM for stock MiWiFi. Values persist in $S/conf/nvram.
+# Unknown keys are remembered when set (so plugin-specific keys work) and return empty otherwise.
+S=/mnt/usb-XXXX/koolshare
+NV="$S/conf/nvram"
+mkdir -p "$S/conf" 2>/dev/null
+if [ ! -f "$NV" ]; then
+  cat > "$NV" <<'EOF'
+odmpid=BE10000
+productid=BE10000
+extendno=koolshare
+jffs2_scripts=1
+sc_skin=ASUSWRT
+lan_ipaddr=__SC_LAN_IP__
+lan_netmask=255.255.255.0
+lan_proto=static
+http_lanport=80
+https_lanport=443
+sshd_port=22
+sshd_enable=1
+computer_name=XiaoQiu
+preferred_lang=CN
+firmver=1.1.56
+buildno=1.1.56
+ntp_server0=ntp1.aliyun.com
+time_zone=GMT+8
+et0macaddr=00:11:22:33:44:55
+3rd-party=merlin
+EOF
+fi
+case "$1" in
+  get)
+    [ -n "$2" ] || exit 0
+    awk -v k="$2" 'BEGIN{p=length(k)+2} index($0,k"=")==1 {print substr($0,p); found=1; exit} END{if(!found) exit 0}' "$NV"
+    ;;
+  set)
+    kv="$2"
+    k=${kv%%=*}
+    v=${kv#*=}
+    [ -n "$k" ] || exit 1
+    case "$k" in */*|*..*) exit 1 ;; esac
+    grep -v "^${k}=" "$NV" > "$NV.tmp.$$" 2>/dev/null
+    printf '%s=%s\n' "$k" "$v" >> "$NV.tmp.$$"
+    mv -f "$NV.tmp.$$" "$NV"
+    ;;
+  unset)
+    [ -n "$2" ] || exit 0
+    grep -v "^${2}=" "$NV" > "$NV.tmp.$$" 2>/dev/null
+    mv -f "$NV.tmp.$$" "$NV"
+    ;;
+  commit|save)
+    sync
+    ;;
+  show|getall)
+    cat "$NV"
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+exit 0

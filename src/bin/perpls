@@ -1,0 +1,32 @@
+#!/bin/sh
+# perpls stub - mimic upstream `perpls` output: one padded status line per running process
+# with an "uptime:<seconds>s " column. Plugins grep for names (e.g. "[[:space:]]clash[[:space:]]")
+# and lucky_config.sh extracts the uptime via: grep -Eo "uptime.+-s " | awk -F" |:|/" '{print $3}'.
+S=/mnt/usb-XXXX/koolshare
+_uptime() {
+  p="$1"
+  [ -r "/proc/$p/stat" ] || { echo 0; return; }
+  _st=$(awk '{print $22}' "/proc/$p/stat" 2>/dev/null)
+  _up=$(awk '{print int($1)}' /proc/uptime 2>/dev/null)
+  case "$_st" in ''|*[!0-9]*) echo 0; return ;; esac
+  case "$_up" in ''|*[!0-9]*) echo 0; return ;; esac
+  _el=$((_up - _st / 100))
+  [ "$_el" -ge 0 ] || _el=0
+  echo "$_el"
+}
+_line() {
+  _p=$(pidof "$1" 2>/dev/null | awk '{print $1}')
+  [ -n "$_p" ] || return 0
+  printf '  %s  running  uptime:%ss \n' "$1" "$(_uptime "$_p")"
+}
+_line lucky
+_line frpc
+# report plugin supervisors registered under $S/perp/<name> whose daemon is alive
+for d in "$S/perp"/*; do
+  [ -d "$d" ] || continue
+  n=${d##*/}
+  case "$n" in .*|lucky|frpc) continue ;; esac
+  [ -f "$d/rc.main" ] || continue
+  _line "$n"
+done
+exit 0

@@ -1,0 +1,39 @@
+#!/usr/bin/lua
+-- sc_temp - /_temp/<file> compatibility endpoint: serves exported files from /tmp/upload inline.
+local cjson = require("cjson")
+local upload_dir = "/tmp/upload"
+
+local function urldecode(s)
+  s = string.gsub(s, "%+", " ")
+  return (string.gsub(s, "%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local q = os.getenv("QUERY_STRING") or ""
+local enc = q:match("^f=([^&]*)") or q:match("[?&]f=([^&]*)")
+if not enc then
+  local pi = os.getenv("PATH_INFO") or ""
+  enc = pi:gsub("^/+", "")
+end
+enc = enc or ""
+local file = urldecode(enc)
+local okname = #file >= 1 and #file <= 160 and file:match("^[%w%._%-]+$") and not file:match("^%.")
+local f
+if okname then f = io.open(upload_dir .. "/" .. file, "rb") end
+if not f then
+  io.write("Status: 404 Not Found\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\nnot found")
+  return
+end
+local data = f:read("*a") or ""
+f:close()
+local ctype = "text/plain; charset=utf-8"
+local lower = file:lower()
+if lower:match("%.json$") or lower:match("%.json%.txt$") then
+  ctype = "application/json; charset=utf-8"
+elseif lower:match("%.html?$") then
+  ctype = "text/html; charset=utf-8"
+elseif lower:match("%.xml$") then
+  ctype = "text/xml; charset=utf-8"
+end
+io.write("Content-Type: " .. ctype .. "\r\n")
+io.write("Content-Length: " .. #data .. "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+io.write(data)

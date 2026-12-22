@@ -1,0 +1,173 @@
+#!/bin/sh
+# Shared repository address for the software center. BusyBox ash.
+PATH=/koolshare/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+repo_for_tag() {
+    case "$1" in
+        hnd|hnd_v7|hnd_v8) echo rogsoft ;;
+        mtk|qca|ipq32|ipq64) echo "${1}soft" ;;
+        arm384|arm) echo armsoft ;;
+        *) return 1 ;;
+    esac
+}
+case "$0" in
+    /cifs2/.koolshare/bin/sc-endpoint) root=/cifs2/.koolshare ;;
+    *) root=/koolshare ;;
+esac
+marker_repo() {
+    [ -f "$1" ] || return 1
+    repo_for_tag "$(sed 's/^[[:space:]]*//;s/[[:space:]]*$//' "$1" 2>/dev/null)"
+}
+verified_platform() {
+    # The read-only firmware and the installed center each have a dedicated
+    # single-platform marker. Plugins sometimes overwrite the shared .valid.
+    if [ "$root" = /cifs2/.koolshare ]; then
+        marker_repo "$root/bin/sc-platform" && return
+    fi
+    for marker in /rom/etc/koolshare/bin/sc-platform "$root/bin/sc-platform" /rom/etc/koolshare/.valid; do
+        marker_repo "$marker" && return
+    done
+
+    # Older images have neither marker. An ODM alias can hide the product ID.
+    for key in odmpid productid; do
+        case "$(nvram get "$key")" in
+            GS7|GS7_Air|GS7_MAGIC|GS-BE7200X|TX-AX6000|TUF-AX4200Q|RT-AX57_Go|ZenWiFi_BT8P) echo mtksoft; return ;;
+            RT-AX89X) echo qcasoft; return ;;
+            ZenWiFi_BD4) echo ipq32soft; return ;;
+            TUF_6500|TUF-BE6500) echo ipq64soft; return ;;
+            RT-AC86U|GT-AC5300|RT-AX86U|RT-AX86U_PRO|GT-AX6000|GT-AX11000|GT-AX11000_PRO|GT6|\
+            RT-BE58_GO|RT-BE58_Go|RT-BE82U|RT-BE86U|RT-BE88U|RT-BE92U|RT-BE96U|\
+            GS7_PRO|GS7_PRO_MAX|GT-BE96|GT-BE98|GT-BE98_PRO|TUF-BE3600|TUF-BE3600_V2) echo rogsoft; return ;;
+        esac
+    done
+    return 1
+}
+legacy_platform() {
+    # Plugin-writable markers may fill an empty key, but must never redirect a saved URL.
+    marker_repo "$root/.valid" || marker_repo "$root/cdn/platform"
+}
+# Recognize only the five exact official HTTPS roots. Keep any mirror, extra
+# path, non-standard port or already-correct URL byte for byte.
+wrong_source_mode() {
+    local base=${1%/} other
+    case "$repo" in rogsoft|mtksoft|qcasoft|ipq32soft|ipq64soft) ;; *) return 1 ;; esac
+    for other in rogsoft mtksoft qcasoft ipq32soft ipq64soft; do
+        [ "$other" != "$repo" ] || continue
+        case "$base" in
+            "https://$other.ddnsto.com") echo direct; return ;;
+            "https://asusgo.koolcenter.com/$other") echo cdn; return ;;
+        esac
+    done
+    return 1
+}
+valid_url() {
+    case "$1" in http://*|https://*) ;; *) return 1 ;; esac
+    authority=${1#*://}; authority=${authority%%/*}
+    [ -n "$authority" ] || return 1
+    case "$1" in *[[:space:][:cntrl:]]*|*'@'*|*'?'*|*'#'*|*'\'*|*/../*|*/..) return 1 ;; esac
+}
+case "$1" in
+    platform) verified_platform || legacy_platform; exit $? ;;
+    old-page)
+        [ -r "$2" ] || exit 1
+        if grep -Fq 'sc-endpoint-v1 koolcenter' "$2"; then exit 0; fi
+        if grep -Fq 'sc-endpoint-v1 softcenter' "$2" || grep -Fq '/softcenter/app.json.js' "$2"; then
+            echo softcenter
+        fi
+        exit 0 ;;
+    notify)
+        marker=/koolshare/.sc_endpoint_default
+        if "$0" capable; then
+            if [ "$(cat "$marker" 2>/dev/null)" != cdn ]; then
+                (umask 022; printf 'cdn\n' > "$marker.new.$$" && mv -f "$marker.new.$$" "$marker") || exit 1
+            fi
+        else
+            rm -f "$marker"
+        fi
+        [ ! -x /koolshare/cdn/endpoint.sh ] || /koolshare/cdn/endpoint.sh boot
+        exit $? ;;
+    capable)
+        grep -Fq 'sc-endpoint-v1' /koolshare/webs/Module_Softcenter.asp &&
+        grep -Fq '/koolshare/bin/sc-endpoint' /koolshare/scripts/ks_app_install.sh &&
+        grep -Fq '/koolshare/bin/sc-endpoint' /koolshare/bin/kscore.sh
+        exit $? ;;
+    boot|get|init|reset|direct|cdn) ;;
+    *) exit 2 ;;
+esac
+umask 077
+state=/tmp/.sc-endpoint
+mkdir -p "$state" || exit 1
+# Early .asusrouter can run before rc starts skipd. Never block rc or hold
+# the endpoint lock during sleep. services-start can safely invoke this too.
+if [ "$1" = boot ]; then
+    (
+        exec 9>"$state/boot.lock" || exit 1
+        flock -n 9 || exit 0
+        left=120
+        while [ "$left" -gt 0 ]; do
+            if pidof skipd >/dev/null && [ -S /tmp/.skipd_server_sock ]; then
+                "$0" init && exit 0
+                [ "$?" -ne 3 ] || break
+            fi
+            left=$((left - 1))
+            sleep 1
+        done
+        logger -t softcenter "Endpoint initialization failed: check skipd, platform and saved URL"
+    ) </dev/null >/dev/null 2>&1 &
+    exit 0
+fi
+exec 8>"$state/lock" || exit 1
+flock 8 || exit 1
+pidof skipd >/dev/null || exit 1
+value=$(dbus get softcenter_home_url) || exit 1
+verified=
+if repo=$(verified_platform); then
+    verified=1
+else
+    repo=$(legacy_platform) || repo=''
+fi
+# Debug reset can restore an older ROM with no markers. The running center
+# records its platform before JFFS is cleared. Never accept a URL here.
+if [ "$1" = reset ] && [ -z "$repo" ]; then
+    case "$2" in rogsoft|mtksoft|qcasoft|ipq32soft|ipq64soft|armsoft) repo=$2 ;; esac
+fi
+if [ -n "$repo" ]; then
+    saved_repo=$(dbus get softcenter_repo) || exit 1
+    if [ "$saved_repo" != "$repo" ]; then
+        dbus set "softcenter_repo=$repo" || exit 1
+        [ "$(dbus get softcenter_repo)" = "$repo" ] || exit 1
+    fi
+fi
+case "$1" in
+    reset)
+        [ -n "$repo" ] || exit 3
+        # Do not inherit a plugin preference from a surviving database.
+        for key in cdn_mode cdn_original; do
+            old=$(dbus get "$key") || exit 1
+            [ -z "$old" ] || dbus remove "$key" || exit 1
+            old=$(dbus get "$key") && [ -z "$old" ] || exit 1
+        done
+        mode=cdn ;;
+    get|init)
+        if [ -n "$value" ]; then
+            valid_url "$value" || exit 3
+            if [ -z "$verified" ] || ! mode=$(wrong_source_mode "$value"); then
+                printf '%s\n' "$value"; exit 0
+            fi
+        else
+            mode=$(dbus get cdn_mode) || exit 1
+            [ "$mode" = direct ] || mode=cdn
+        fi ;;
+    *)
+        [ -z "$(dbus get softcenter_installing_name)" ] &&
+        [ -z "$(dbus get softcenter_installing_todo)" ] || exit 1
+        mode=$1 ;;
+esac
+[ -n "$repo" ] || exit 3
+case "$mode:$repo" in
+    direct:*|*:armsoft) target="https://$repo.ddnsto.com" ;;
+    *) target="https://asusgo.koolcenter.com/$repo" ;;
+esac
+if [ "$value" != "$target" ]; then dbus set "softcenter_home_url=$target" || exit 1; fi
+[ "$(dbus get softcenter_home_url)" = "$target" ] || exit 1
+printf '%s\n' "$target"

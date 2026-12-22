@@ -1,0 +1,12 @@
+#!/bin/sh
+# skipd stub - stock MiWiFi has no KoolShare skipd; plugin install/platform checks
+# test for this helper, and simple get/set/remove key-value calls map to our dbus store.
+S=/mnt/usb-XXXX/koolshare
+case "$1" in
+  get) shift; exec "$S/bin/dbus" get "$@" ;;
+  set) shift; exec "$S/bin/dbus" set "$@" ;;
+  remove|del) shift; exec "$S/bin/dbus" remove "$@" ;;
+  list) shift; exec "$S/bin/dbus" list "$@" ;;
+  -h|--help) echo "skipd (compat stub)"; exit 0 ;;
+  *) pidof skipd >/dev/null 2>&1; exit 0 ;;
+esac

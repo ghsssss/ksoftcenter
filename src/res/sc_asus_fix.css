@@ -1,0 +1,329 @@
+/* sc_asus_fix.css - layout glue loaded AFTER the genuine ASUSWRT stylesheets
+ * (res/asus/index_style.css, form_style.css, css/element.css).
+ * Stock MiWiFi has no ASUS banner / left menu, so drop the 10px body margin
+ * and center the 760px FormTitle panel inside the 998px .content area. */
+html, body {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #21333e !important;
+}
+body { min-height: 100vh; }
+table.content {
+  width: 998px;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-bottom: 24px;
+}
+table.content > tbody > tr > td[width="17"],
+table.content > tbody > tr > td[width="202"] { display: none !important; }
+table#FormTitle { margin: 12px auto 24px auto; }
+/* KoolShare pages place bare <li> notes directly inside table cells without a
+ * <ul>; the default outside marker hangs past the panel's left edge. Indent
+ * those items so markers/text line up inside the panel. Normal <ul> lists keep
+ * their default indentation. */
+table.content li { margin-left: 18px; }
+table.content ul li { margin-left: 0; }
+/* ASUS overlays stay hidden until firmware JS explicitly shows them */
+.popup_bar_bg, #LoadingBar, #Loading { display: none; }
+/* Embedded inside the MiWiFi admin iframe: the outer LuCI page renders the
+ * white rounded Xiaomi card (#bd), so the iframe content itself is a flat
+ * white Xiaomi-style panel: blue headings, dark text, light dividers/tables
+ * and blue pill buttons. Standalone :9992 pages keep the ASUSWRT look. */
+html.sc-embedded, html.sc-embedded body {
+  background: #fff !important;
+  color: #333 !important;
+  min-height: 0 !important;
+}
+html.sc-embedded body {
+  font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+}
+html.sc-embedded #app { background: transparent !important; }
+/* Inside the MiWiFi admin iframe the Xiaomi header + secondary menu already
+ * provide navigation, so hide the standalone SC top bar entirely. */
+html.sc-embedded #TopBanner { display: none !important; }
+html.sc-embedded a { color: #2673bf !important; }
+
+/* content shell */
+html.sc-embedded table.content {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 28px 0 0 0 !important;
+  background: none !important;
+}
+html.sc-embedded table.content > tbody > tr > td { padding: 0 !important; }
+html.sc-embedded table.content > tbody > tr > td[width="10"] { display: none !important; }
+html.sc-embedded table.content table[width="98%"] { width: 100% !important; }
+html.sc-embedded #FormTitle {
+  width: 100% !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #333 !important;
+}
+html.sc-embedded #FormTitle > tbody > tr > td,
+html.sc-embedded #main_td {
+  background: #fff !important;
+  color: #333 !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+html.sc-embedded #FormTitle > tbody > tr > td > div:first-child { display: none !important; }
+html.sc-embedded #FormTitle > tbody > tr > td > div[align="right"] { padding-right: 0 !important; }
+
+/* headings + dividers */
+html.sc-embedded .formfonttitle,
+html.sc-embedded #title_name {
+  color: #2673bf !important;
+  font-family: inherit !important;
+  font-size: 18px !important;
+  font-weight: 400 !important;
+  text-shadow: none !important;
+  margin: 0 0 6px 0 !important;
+}
+html.sc-embedded .formfontdesc { color: #333 !important; font-family: inherit !important; }
+html.sc-embedded #app .splitLine {
+  background: #e5e5e5 !important;
+  height: 1px !important;
+  width: auto !important;
+  box-shadow: none !important;
+}
+html.sc-embedded #push_titile,
+html.sc-embedded #push_titile em,
+html.sc-embedded .cloud_main_radius h2 em {
+  color: #2673bf !important;
+  font-size: 18px !important;
+  font-weight: 400 !important;
+  text-shadow: none !important;
+  font-style: normal !important;
+}
+html.sc-embedded .cloud_main_radius h2 { border-bottom: 1px solid #e5e5e5 !important; }
+html.sc-embedded .cloud_main_radius h3,
+html.sc-embedded .cloud_main_radius h4,
+html.sc-embedded .cloud_main_radius h5 { color: #333 !important; text-shadow: none !important; }
+html.sc-embedded #ks_pannel h5 { font-size: 13px !important; }
+html.sc-embedded #ks_pannel h5 em { color: #2673bf !important; font-style: normal !important; }
+html.sc-embedded #ks_pannel h5 span[style] { color: #999 !important; }
+html.sc-embedded #push_content1 a,
+html.sc-embedded #push_content1 a em,
+html.sc-embedded #ks_pannel h5 a { color: #2673bf !important; text-shadow: none !important; }
+html.sc-embedded #push_content1 font[color] { color: #2673bf !important; }
+html.sc-embedded #ks_pannel tr,
+html.sc-embedded #ks_pannel td,
+html.sc-embedded #ks_pannel tr[bgcolor],
+html.sc-embedded #ks_pannel td[bgcolor] {
+  background: transparent !important;
+  border-radius: 0 !important;
+}
+html.sc-embedded #ks_info { border: 0 !important; }
+
+/* installed / not-installed tabs */
+html.sc-embedded #app .show-install-btn,
+html.sc-embedded #app .show-uninstall-btn {
+  background: #f2f6fc !important;
+  color: #333 !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  padding: 0 18px !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  margin: 0 10px 0 0 !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+  text-shadow: none !important;
+  box-sizing: border-box;
+}
+html.sc-embedded #app .show-install-btn.active,
+html.sc-embedded #app .show-uninstall-btn.active {
+  background: #4778ff !important;
+  color: #fff !important;
+}
+
+/* plugin grid */
+html.sc-embedded #app #IconContainer { padding: 12px 0; min-height: 150px; border: none !important; }
+html.sc-embedded .icon { width: 120px; height: 150px; }
+html.sc-embedded .icon .icon-title { color: #333 !important; font-size: 14px !important; }
+html.sc-embedded .icon .icon-desc { color: #fff !important; background-color: rgba(0, 0, 0, .82) !important; }
+html.sc-embedded .icon .icon-desc .text { color: #fff !important; }
+html.sc-embedded .icon .icon-desc .opt a {
+  background: #4778ff !important;
+  color: #fff !important;
+  border-radius: 10px !important;
+}
+html.sc-embedded .icon .icon-desc .opt a:hover { background: #3a69f0 !important; }
+
+/* buttons: Xiaomi blue pill */
+html.sc-embedded #app .ks_btn,
+html.sc-embedded .button_gen {
+  display: inline-block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 34px !important;
+  line-height: 34px !important;
+  padding: 0 18px !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  background: #4778ff !important;
+  background-image: none !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  font-family: inherit !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+html.sc-embedded #app .ks_btn:hover,
+html.sc-embedded .button_gen:hover { background: #3a69f0 !important; }
+html.sc-embedded .button_gen_dis,
+html.sc-embedded .button_gen_dis:hover { background: #c9d4e8 !important; cursor: default !important; }
+
+/* tables */
+html.sc-embedded .FormTable,
+html.sc-embedded .FormTable_table {
+  border: 1px solid #e5e5e5 !important;
+  border-collapse: collapse !important;
+}
+html.sc-embedded .FormTable > tbody > tr > th,
+html.sc-embedded .FormTable > tbody > tr > td,
+html.sc-embedded .FormTable > thead > tr > th,
+html.sc-embedded .FormTable > thead > tr > td,
+html.sc-embedded .FormTable > tr > th,
+html.sc-embedded .FormTable > tr > td,
+html.sc-embedded .FormTable_table th,
+html.sc-embedded .FormTable_table td {
+  background: #fff !important;
+  color: #333 !important;
+  border: 1px solid #e5e5e5 !important;
+  text-shadow: none !important;
+}
+html.sc-embedded .FormTable > thead > tr > td,
+html.sc-embedded .FormTable > thead > tr > th {
+  background: #f7f9fc !important;
+  color: #2673bf !important;
+  font-weight: 400 !important;
+}
+html.sc-embedded .FormTable > tbody > tr > th,
+html.sc-embedded .FormTable > tr > th {
+  background: #fafbfd !important;
+  color: #666 !important;
+  font-weight: 400 !important;
+}
+html.sc-embedded .FormTable td span { background: transparent !important; color: #333 !important; }
+/* ROG toolbox uses ASUS's yellow .FormTable td span accent for boot time,
+ * CPU temp/frequency and NIC temp. Keep a readable dark gold on the white
+ * Xiaomi card instead of flattening those values to grey. */
+html.sc-embedded #rog_main td span { color: #c98a00 !important; }
+html.sc-embedded .FormTable td.loading_bar { background: transparent !important; border: 0 !important; }
+/* ROG memory bar: the page paints the track white, which disappears on the
+ * white Xiaomi card; use a light track + Xiaomi blue fill instead. */
+html.sc-embedded .loading_bar > div { background-color: #eef3fa !important; }
+html.sc-embedded #ram_bar { background-color: #4778ff !important; }
+html.sc-embedded .FormTable th a { color: #2673bf !important; }
+
+/* offline install page */
+html.sc-embedded input[type="text"],
+html.sc-embedded input[type="password"],
+html.sc-embedded select,
+html.sc-embedded textarea {
+  border: 1px solid #dcdfe6 !important;
+  border-radius: 4px !important;
+  background: #fff !important;
+  color: #333 !important;
+  box-shadow: none !important;
+}
+html.sc-embedded #file {
+  color: #333 !important;
+  width: auto !important;
+  max-width: 100%;
+  background: transparent !important;
+  border: 0 !important;
+}
+html.sc-embedded #NoteBox,
+html.sc-embedded #NoteBox li { color: #333 !important; }
+html.sc-embedded #app .soft_setting_log { outline: none !important; margin-top: 14px !important; }
+html.sc-embedded #app .soft_setting_log1,
+html.sc-embedded #app #soft_log {
+  width: 100% !important;
+  box-sizing: border-box;
+  background: #f7f9fc !important;
+  color: #333 !important;
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 6px !important;
+  padding: 8px 10px !important;
+}
+html.sc-embedded .KoolshareBottom { color: #999 !important; font-size: 12px !important; }
+html.sc-embedded .KoolshareBottom a,
+html.sc-embedded .KoolshareBottom i { color: #2673bf !important; }
+html.sc-embedded .SimpleNote em[style],
+html.sc-embedded p[style*="gold"],
+html.sc-embedded em[style] { color: #b26a00 !important; }
+/* ASUS pages use bright cyan/yellow/green <em>/<i>/<b> accents that are hard to
+ * read on the white Xiaomi panel; map them to darker accents. */
+html.sc-embedded .FormTitle em,
+html.sc-embedded .FormTitle_firefox em,
+html.sc-embedded .SimpleNote em,
+html.sc-embedded li em { color: #b26a00 !important; font-style: normal !important; }
+html.sc-embedded .FormTitle i,
+html.sc-embedded .FormTitle_firefox i,
+html.sc-embedded .SimpleNote i,
+html.sc-embedded li i { color: #b26a00 !important; font-style: normal !important; }
+html.sc-embedded .FormTitle b,
+html.sc-embedded .FormTitle_firefox b { color: #2e7d32 !important; font-weight: 400 !important; }
+/* ASUS bottom action bars keep a dark #4D595D backdrop; on the Xiaomi panel
+ * they become a light separated row (Lucky/LookCat 开启/重启/关闭 etc.). */
+html.sc-embedded .apply_gen {
+  background: transparent !important;
+  background-image: none !important;
+  border-top: 1px solid #e5e5e5 !important;
+  margin-top: 14px !important;
+  padding: 8px 0 0 !important;
+}
+
+/* log / loading overlays: light Xiaomi-style panels */
+html.sc-embedded #softcenter_shade_pannel,
+html.sc-embedded .popup_bar_bg_ks { background: rgba(0, 0, 0, .45) !important; }
+html.sc-embedded .content_status,
+html.sc-embedded #softcenter_log_pannel {
+  background: #fff !important;
+  color: #333 !important;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, .25) !important;
+  border-radius: 10px !important;
+}
+html.sc-embedded .user_title { color: #2673bf !important; font-weight: 400 !important; }
+html.sc-embedded #log_content { color: #333 !important; }
+html.sc-embedded #softcenter_log_title i { color: #2673bf !important; }
+html.sc-embedded #log_content,
+html.sc-embedded .content_status textarea {
+  background: #f7f9fc !important;
+  color: #333 !important;
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 6px !important;
+}
+html.sc-embedded #LoadingBar,
+html.sc-embedded .popup_bar_bg {
+  background-color: rgba(0, 0, 0, .45) !important;
+}
+html.sc-embedded .loadingBarBlock {
+  background: #fff !important;
+  color: #333 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, .25) !important;
+}
+html.sc-embedded .loadingBarBlock .apply_gen,
+html.sc-embedded #ok_button { background: transparent !important; }
+html.sc-embedded .loadingBarBlock textarea,
+html.sc-embedded #log_content3 {
+  background: #f7f9fc !important;
+  color: #333 !important;
+  border: 1px solid #e5e5e5 !important;
+  border-radius: 6px !important;
+}
+html.sc-embedded .loadingBarBlock font { color: #333 !important; }

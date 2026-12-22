@@ -1,0 +1,148 @@
+#!/usr/bin/lua
+-- sc_api - KoolShare /_api/ compatibility gateway for the software center.
+--   GET  /cgi-bin/sc_api/<prefix>   -> {"result":[{ "<prefix>*" dbus keys }], "ret":0}
+--   POST /cgi-bin/sc_api/  {id, method, params, fields}
+--        -> saves fields to dbus, runs "$S/scripts/<method> <id> <params...>",
+--           returns {"result":"<http_response body>","ret":0} as soon as the script replies
+--           (scripts may keep running in the background, e.g. plugin install/remove).
+local cjson = require("cjson")
+local S = "/mnt/usb-XXXX/koolshare"
+local SCRIPT_DIR = S .. "/scripts"
+local RESP_DIR = "/tmp/sc/resp"
+
+local function shquote(s)
+  return "'" .. tostring(s):gsub("'", "'\\''") .. "'"
+end
+
+local function respond(body)
+  io.write("Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n")
+  io.write(body)
+end
+
+local function readfile(p)
+  local f = io.open(p, "rb")
+  if not f then return nil end
+  local d = f:read("*a")
+  f:close()
+  return d
+end
+
+local function read_body()
+  local len = tonumber(os.getenv("CONTENT_LENGTH") or "") or 0
+  if len <= 0 then return "" end
+  local chunks, got = {}, 0
+  while got < len do
+    local part = io.read(math.min(65536, len - got))
+    if not part or #part == 0 then break end
+    chunks[#chunks + 1] = part
+    got = got + #part
+  end
+  return table.concat(chunks)
+end
+
+local function dbus_get_list(prefix)
+  local out = {}
+  local p = io.popen(S .. "/bin/dbus list " .. shquote(prefix) .. " 2>/dev/null", "r")
+  if p then
+    for line in p:lines() do
+      local k, v = line:match("^([^=]+)=(.*)$")
+      if k then out[#out + 1] = string.format("%s:%s", cjson.encode(k), cjson.encode(v)) end
+    end
+    p:close()
+  end
+  return "{" .. table.concat(out, ",") .. "}"
+end
+
+local method = os.getenv("REQUEST_METHOD") or "GET"
+if method == "GET" then
+  local pi = os.getenv("PATH_INFO") or ""
+  local prefix = pi:gsub("^/+", ""):gsub("/+$", "")
+  respond('{"result":[' .. dbus_get_list(prefix) .. '],"ret":0}')
+  return
+end
+
+local body = read_body()
+local ok, req = pcall(cjson.decode, body)
+if not ok or type(req) ~= "table" then
+  respond('{"result":"","ret":1,"error":"bad request"}')
+  return
+end
+
+local script_name = tostring(req.method or "")
+if not script_name:match("^[%w_%-%.]+%.sh$") or script_name:find("%.") == 1 then
+  respond(cjson.encode({ result = "", ret = 1, error = "invalid method" }))
+  return
+end
+local script = SCRIPT_DIR .. "/" .. script_name
+local f = io.open(script, "rb")
+if not f then
+  respond(cjson.encode({ result = "", ret = 1, error = "unknown method" }))
+  return
+end
+f:close()
+
+-- 1. persist form fields into our dbus store (upstream httpdb does this before running the script)
+local fields = req.fields
+if type(fields) == "table" then
+  for k, v in pairs(fields) do
+    if type(k) == "string" and k:match("^[%w_%-%.]+$") then
+      if type(v) == "table" then v = cjson.encode(v) end
+      if v == nil or v == cjson.null then v = "" end
+      if type(v) == "boolean" then v = v and "1" or "0" end
+      os.execute(S .. "/bin/dbus set " .. shquote(k .. "=" .. tostring(v)) .. " >/dev/null 2>&1")
+    end
+  end
+end
+
+-- 2. build argv: <id> <params...>
+local id = req.id
+if type(id) == "number" then id = string.format("%.0f", id) else id = tostring(id or "") end
+if id == "" or id == "nil" then id = tostring(os.time()) end
+local args = { shquote(id) }
+if type(req.params) == "table" then
+  for i = 1, #req.params do
+    local v = req.params[i]
+    if type(v) == "table" then v = cjson.encode(v) end
+    if v == nil or v == cjson.null then v = "" end
+    if type(v) == "boolean" then v = v and "true" or "false" end
+    args[#args + 1] = shquote(tostring(v))
+  end
+end
+
+-- 3. run asynchronously; the script answers by atomically creating $SC_RESP_FILE
+os.execute("mkdir -p " .. RESP_DIR .. " /tmp/upload /tmp/sc /tmp/var")
+local pid = "0"
+do
+  local pf = io.open("/proc/self/stat", "r")
+  if pf then
+    local l = pf:read("*l") or ""
+    pf:close()
+    pid = l:match("^(%d+)") or "0"
+  end
+end
+local stamp = tostring(os.time()) .. "_" .. pid .. "_" .. tostring(math.random(100000, 999999))
+local respfile = RESP_DIR .. "/" .. stamp .. ".resp"
+local outfile = RESP_DIR .. "/" .. stamp .. ".out"
+os.remove(respfile)
+local cmd = "cd /tmp; SC_RESP_FILE=" .. shquote(respfile) .. " sh " .. shquote(script) .. " " .. table.concat(args, " ") .. " >" .. shquote(outfile) .. " 2>&1 &"
+os.execute(cmd)
+
+-- busybox sleep has no fractional seconds; usleep exists on this firmware
+local raw = nil
+local have_usleep = (os.execute("usleep 1000 >/dev/null 2>&1") == 0)
+for i = 1, (have_usleep and 200 or 20) do
+  raw = readfile(respfile)
+  if raw ~= nil then break end
+  if have_usleep then
+    os.execute("usleep 100000")
+  else
+    os.execute("sleep 1")
+  end
+end
+os.remove(respfile)
+os.remove(outfile)
+if raw == nil then
+  respond(cjson.encode({ result = "", ret = 1, error = "timeout waiting for " .. script_name }))
+  return
+end
+respond(cjson.encode({ result = raw, ret = 0 }))

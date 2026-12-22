@@ -1,0 +1,81 @@
+#!/bin/sh
+# sc service shim - safely maps Asuswrt/KoolShare service actions onto stock MiWiFi.
+# Never flushes firewall rules owned by other services/plugins.
+S=/mnt/usb-XXXX/koolshare
+
+# Stock MiWiFi dnsmasq has no /jffs postconf hook. For plugins that ship a
+# dnsmasq.postconf hook, generate a managed drop-in under /tmp/dnsmasq.d when
+# the plugin is active, and remove it when the plugin is stopped or disabled.
+dns_dropins() {
+  DROP_DIR=/tmp/dnsmasq.d
+  mkdir -p "$DROP_DIR"
+  for f in "$DROP_DIR"/zz-*.conf; do
+    [ -f "$f" ] || continue
+    head -n 1 "$f" 2>/dev/null | grep -q "managed by sc service shim" && rm -f "$f"
+  done
+  hook="$S/jffs/scripts/dnsmasq.postconf"
+  [ -L "$hook" ] || return 0
+  tgt=$(readlink "$hook" 2>/dev/null)
+  case "$tgt" in
+    "$S"/*/conf/dnsmasq.postconf) ;;
+    *) return 0 ;;
+  esac
+  rest=${tgt#"$S"/}
+  P=${rest%%/*}
+  [ -n "$P" ] || return 0
+  en=$(cat "$S/conf/dbus/${P}_enable" 2>/dev/null | tr -d '\r\n')
+  close=$(cat "$S/conf/dbus/${P}_ipt_closeproxy_sw" 2>/dev/null | tr -d '\r\n')
+  prof=$(cat "$S/conf/dbus/${P}_set_yamlsel_start" 2>/dev/null | tr -d '\r\n')
+  core=0
+  for p in /proc/[0-9]*; do
+    c=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null)
+    case "$c" in *"$S/$P/"*) core=1; break ;; esac
+  done
+  yfile="$S/$P/yaml_use/$prof.yaml"
+  if [ "$en" = "1" ] && [ "$core" = "1" ] && [ "$close" != "1" ] && [ -n "$prof" ] && [ -f "$yfile" ]; then
+    port=""
+    if [ -x "$S/$P/bin/yq" ]; then
+      port=$("$S/$P/bin/yq" eval '.dns.listen // ""' "$yfile" 2>/dev/null | head -n 1)
+      port=${port##*:}
+    fi
+    case "$port" in
+      ''|null|*[!0-9]*)
+        port=$(grep -E '^[[:space:]]*listen:' "$yfile" 2>/dev/null | head -n 1 | sed 's/.*://; s/[^0-9].*//')
+        ;;
+    esac
+    case "$port" in
+      ''|*[!0-9]*) port=23453 ;;
+    esac
+    {
+      echo "# $P dns forward (managed by sc service shim)"
+      echo "no-resolv"
+      echo "server=127.0.0.1#$port"
+    } > "$DROP_DIR/zz-$P.conf"
+  fi
+}
+
+case "$1" in
+  restart_dnsmasq|reload_dnsmasq|restart_dns)
+    dns_dropins
+    /etc/init.d/dnsmasq restart >/dev/null 2>&1
+    ;;
+  restart_firewall|restart_firewall6|stop_firewall|start_firewall)
+    logger -t sc "service $1 ignored"
+    ;;
+  restart_cron|reload_cron)
+    /etc/init.d/cron restart >/dev/null 2>&1
+    ;;
+  restart_httpd|reload_httpd)
+    [ -x "$S/sc_web.sh" ] && /bin/sh "$S/sc_web.sh" restart >/dev/null 2>&1
+    ;;
+  start_skipd|stop_skipd|restart_skipd)
+    ;;
+  restart_uhttpd|restart_nginx)
+    ;;
+  *)
+    if [ -x "$S/init.d/$1.sh" ]; then
+      /bin/sh "$S/init.d/$1.sh" "$2" >/dev/null 2>&1
+    fi
+    ;;
+esac
+exit 0
