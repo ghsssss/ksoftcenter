@@ -124,7 +124,7 @@ local stamp = tostring(os.time()) .. "_" .. pid .. "_" .. tostring(math.random(1
 local respfile = RESP_DIR .. "/" .. stamp .. ".resp"
 local outfile = RESP_DIR .. "/" .. stamp .. ".out"
 os.remove(respfile)
-local cmd = "cd /tmp; SC_RESP_FILE=" .. shquote(respfile) .. " sh " .. shquote(script) .. " " .. table.concat(args, " ") .. " >" .. shquote(outfile) .. " 2>&1 &"
+local cmd = "cd /tmp; HOME=/root USER=root LOGNAME=root SC_RESP_FILE=" .. shquote(respfile) .. " sh " .. shquote(script) .. " " .. table.concat(args, " ") .. " >" .. shquote(outfile) .. " 2>&1 &"
 os.execute(cmd)
 
 -- busybox sleep has no fractional seconds; usleep exists on this firmware

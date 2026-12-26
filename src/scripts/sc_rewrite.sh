@@ -14,6 +14,10 @@ find "$DIR" -type f \( -name "*.sh" -o -name "*.lua" -o -name "*.conf" -o -name 
   # shell scripts sometimes execute base.sh instead of sourcing it
   sed -i 's#^\([ 	]*\)/koolshare/scripts/base\.sh#\1. /mnt/usb-XXXX/koolshare/scripts/base.sh#' "$f" 2>/dev/null
   sed -i 's#^\([ 	]*\)source #\1. #' "$f" 2>/dev/null
+  # ASUS LAN bridge is br0; stock MiWiFi firmware names it br-lan (filebrowser
+  # uses `ifconfig br0` to get the LAN IP; on MiWiFi it fails and the bind
+  # address ends up empty)
+  sed -i 's#ifconfig br0#ifconfig br-lan#g' "$f" 2>/dev/null
   # path rewrites: start of file/token or after a delimiter, never after a URL host character
   sed -i 's#^/jffs/\.koolshare#/mnt/usb-XXXX/koolshare#' "$f" 2>/dev/null
   sed -i 's#\([^A-Za-z0-9_.:/-]\)/jffs/\.koolshare#\1/mnt/usb-XXXX/koolshare#g' "$f" 2>/dev/null
