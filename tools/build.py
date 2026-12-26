@@ -187,6 +187,15 @@ def build_center():
     # 2. static center tree
     for d in ("init.d", "perp", "webs", "res"):
         copy_tree(os.path.join(UP_CENTER, d), os.path.join(STAGE, d), lambda p: 0o755 if p.lower().endswith(".sh") else None)
+    # ASUS plugins reference the br0 LAN bridge; stock MiWiFi firmware names it br-lan
+    idir = os.path.join(STAGE, "init.d")
+    if os.path.isdir(idir):
+        for name in os.listdir(idir):
+            p = os.path.join(idir, name)
+            if os.path.isfile(p) and name.endswith(".sh"):
+                t = read(p)
+                if "ifconfig br0" in t:
+                    write(p, t.replace("ifconfig br0", "ifconfig br-lan"), 0o755)
     write(os.path.join(STAGE, ".soft_ver"), read(os.path.join(UP_CENTER, ".soft_ver")).strip() + "\n")
     write(os.path.join(STAGE, ".valid"), "ipq64\n")
     # 3. scripts (adapted upstream + our overrides)
