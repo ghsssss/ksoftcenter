@@ -163,7 +163,24 @@ html.sc-embedded .icon .icon-desc .text { color: #fff !important; }
 html.sc-embedded .icon .icon-desc .opt a {
   background: #4778ff !important;
   color: #fff !important;
-  border-radius: 10px !important;
+}
+/* Stock CSS places the install/uninstall/update links with left/right:-10px
+ * offsets and a black split divider (for the 卸载|更新 two-button layout).
+ * sc_compat.css shows only one of them at a time, so pin the link flush to
+ * the overlay bottom as a full-width bar matching the overlay's 8px corners;
+ * otherwise the blue pill sticks out past the overlay's left edge and keeps
+ * an orphan black divider line. */
+html.sc-embedded .icon .icon-desc .opt a {
+  left: 0 !important;
+  right: auto !important;
+  width: 100% !important;
+  height: 22px !important;
+  line-height: 22px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+  border: 0 !important;
+  border-radius: 0 0 8px 8px !important;
 }
 html.sc-embedded .icon .icon-desc .opt a:hover { background: #3a69f0 !important; }
 
